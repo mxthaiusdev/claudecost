@@ -123,6 +123,15 @@ app.post('/api/report', (req, res) => {
   const maxCr = Math.max(...sessionRows.map(s => s.cacheRead));
   const maxIn = Math.max(...sessionRows.map(s => s.input));
 
+  // Suggested quote range based on total exchanges across all sessions
+  const quoteRange = totalMsgs < 500
+    ? { label: 'Small project', low: '£500', high: '£1,500', note: 'Landing page, small feature, quick turnaround' }
+    : totalMsgs < 2000
+    ? { label: 'Medium project', low: '£1,500', high: '£4,000', note: 'Full site, booking system, multi-page app' }
+    : totalMsgs < 6000
+    ? { label: 'Large project', low: '£4,000', high: '£10,000', note: 'Complex app, significant custom functionality' }
+    : { label: 'Enterprise project', low: '£10,000', high: '£25,000+', note: 'Multi-month, high complexity, multiple systems' };
+
   const sessionHtml = sessionRows.map((s, i) => `
     <div class="session">
       <div class="session-header">
@@ -163,6 +172,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgrou
 .total-breakdown{display:flex;flex-direction:column;gap:8px;text-align:right}
 .tb-row{font-size:13px;display:flex;justify-content:flex-end;gap:16px}
 .tb-label{color:#5f5e5a}.tb-val{color:#d3d1c7;font-variant-numeric:tabular-nums;min-width:70px;text-align:right}
+.quote-card{background:#fff;border-radius:16px;border:1.5px solid #1a1a18;padding:1.5rem 2rem;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.quote-tag{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#888780;margin-bottom:4px}
+.quote-label{font-size:15px;font-weight:500;color:#1a1a18;margin-bottom:4px}
+.quote-note{font-size:12px;color:#888780}
+.quote-range{font-size:28px;font-weight:500;color:#1a1a18;letter-spacing:-0.5px;white-space:nowrap}
 .section-title{font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#888780;padding:0 .25rem}
 .sessions{display:flex;flex-direction:column;gap:10px}
 .session{background:#fff;border-radius:12px;border:0.5px solid #e0dfd8;padding:1.25rem 1.5rem}
@@ -219,6 +233,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgrou
       <div class="tb-row"><span class="tb-label">Cache write</span><span class="tb-val">${fmt(cwCost)}</span></div>
       <div class="tb-row"><span class="tb-label">Cache read</span><span class="tb-val">${fmt(crCost)}</span></div>
     </div>
+  </div>
+  <div class="quote-card">
+    <div class="quote-left">
+      <div class="quote-tag">Suggested quote range</div>
+      <div class="quote-label">${quoteRange.label}</div>
+      <div class="quote-note">${quoteRange.note}</div>
+    </div>
+    <div class="quote-range">${quoteRange.low} – ${quoteRange.high}</div>
   </div>
   <div class="section-title">Sessions</div>
   <div class="sessions">${sessionHtml}</div>

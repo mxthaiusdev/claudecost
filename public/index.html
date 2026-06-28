@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>claudecost</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f5f5f3; --surface: #fff; --surface2: #f0efeb;
+  --border: #e0dfd8; --border2: #d3d1c7;
+  --text: #1a1a18; --text2: #5f5e5a; --text3: #888780;
+  --accent: #1a1a18; --accent-bg: #f0efeb;
+  --green: #1d9e75; --green-bg: #eaf3de; --green-text: #3b6d11;
+  --blue: #378add; --amber: #ba7517; --purple: #533ab7;
+  --radius: 10px; --radius-lg: 14px;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+/* Top bar */
+.topbar { height: 52px; background: var(--surface); border-bottom: 0.5px solid var(--border); display: flex; align-items: center; padding: 0 20px; gap: 16px; flex-shrink: 0; }
+.logo { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.3px; }
+.logo span { color: var(--text3); font-weight: 400; }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.scan-btn { height: 30px; padding: 0 14px; background: var(--text); color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; }
+.scan-btn:hover { background: #333; }
+.total-pill { font-size: 12px; color: var(--text3); background: var(--surface2); border: 0.5px solid var(--border); border-radius: 20px; padding: 4px 12px; }
+.total-pill strong { color: var(--text); }
+
+/* Layout */
+.layout { display: flex; flex: 1; overflow: hidden; }
+
+/* Left: sessions list */
+.panel-left { width: 360px; flex-shrink: 0; border-right: 0.5px solid var(--border); display: flex; flex-direction: column; background: var(--surface); }
+.panel-header { padding: 14px 16px 10px; border-bottom: 0.5px solid var(--border); flex-shrink: 0; }
+.panel-title { font-size: 11px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--text3); margin-bottom: 8px; }
+.search { width: 100%; height: 32px; border: 0.5px solid var(--border2); border-radius: 8px; padding: 0 10px; font-size: 13px; color: var(--text); background: var(--bg); outline: none; }
+.search:focus { border-color: var(--blue); }
+.sessions-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.session-card { border: 0.5px solid var(--border); border-radius: var(--radius); padding: 10px 12px; cursor: pointer; transition: background .1s, border-color .1s; user-select: none; position: relative; }
+.session-card:hover { background: var(--surface2); }
+.session-card.selected { background: #eff6ff; border-color: #b5d4f4; }
+.session-card.assigned { opacity: 0.45; }
+.session-card.assigned:hover { opacity: 0.7; }
+.sc-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.sc-name { font-size: 12px; font-weight: 500; color: var(--text); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-cost { font-size: 13px; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+.sc-meta { font-size: 11px; color: var(--text3); display: flex; gap: 8px; margin-bottom: 6px; }
+.sc-bar { height: 3px; background: var(--border); border-radius: 3px; overflow: hidden; display: flex; gap: 1px; }
+.sc-bar-seg { height: 100%; border-radius: 3px; }
+.sc-tag { position: absolute; top: 8px; right: 8px; font-size: 10px; background: var(--green-bg); color: var(--green-text); border-radius: 20px; padding: 2px 7px; }
+.empty-state { padding: 40px 20px; text-align: center; color: var(--text3); font-size: 13px; }
+
+/* Right: projects */
+.panel-right { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.new-project-bar { display: flex; gap: 8px; }
+.new-project-input { flex: 1; height: 36px; border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 0 12px; font-size: 13px; color: var(--text); background: var(--surface); outline: none; }
+.new-project-input:focus { border-color: var(--blue); }
+.new-project-btn { height: 36px; padding: 0 16px; background: var(--text); color: #fff; border: none; border-radius: var(--radius); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.new-project-btn:hover { background: #333; }
+.new-project-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* Project group card */
+.project-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.project-card-header { padding: 14px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 0.5px solid var(--border); }
+.project-card-name { font-size: 14px; font-weight: 500; color: var(--text); flex: 1; border: none; background: transparent; outline: none; font-family: inherit; }
+.project-card-name:focus { background: var(--surface2); border-radius: 6px; padding: 2px 6px; }
+.project-cost { font-size: 18px; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+.project-stats { display: flex; gap: 12px; margin-left: auto; }
+.stat { font-size: 11px; color: var(--text3); display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.stat strong { color: var(--text2); font-size: 12px; }
+.project-card-body { padding: 10px; display: flex; flex-direction: column; gap: 4px; min-height: 60px; }
+.project-card-body.drag-over { background: #eff6ff; }
+.drop-hint { font-size: 12px; color: var(--text3); text-align: center; padding: 14px; border: 1.5px dashed var(--border2); border-radius: 8px; }
+.project-session-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--bg); border-radius: 8px; border: 0.5px solid var(--border); }
+.psr-name { font-size: 12px; color: var(--text); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.psr-meta { font-size: 11px; color: var(--text3); }
+.psr-cost { font-size: 12px; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; width: 60px; text-align: right; }
+.psr-remove { width: 20px; height: 20px; border: none; background: none; cursor: pointer; color: var(--text3); font-size: 14px; line-height: 1; border-radius: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.psr-remove:hover { background: #fee2e2; color: #dc2626; }
+.project-card-footer { padding: 10px 16px 14px; display: flex; gap: 8px; align-items: center; }
+.report-btn { height: 32px; padding: 0 16px; background: var(--text); color: #fff; border: none; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer; }
+.report-btn:hover { background: #333; }
+.report-btn:disabled { opacity: 0.4; cursor: default; }
+.delete-project-btn { height: 32px; padding: 0 12px; background: none; border: 0.5px solid var(--border2); border-radius: 8px; font-size: 12px; color: var(--text3); cursor: pointer; }
+.delete-project-btn:hover { border-color: #fca5a5; color: #dc2626; background: #fee2e2; }
+.add-selected-btn { height: 32px; padding: 0 12px; background: none; border: 0.5px solid var(--border2); border-radius: 8px; font-size: 12px; color: var(--text2); cursor: pointer; margin-left: auto; }
+.add-selected-btn:hover { border-color: var(--blue); color: var(--blue); background: #eff6ff; }
+.add-selected-btn:disabled { opacity: 0.3; cursor: default; }
+
+/* Loading */
+.loading { display: flex; align-items: center; justify-content: center; flex: 1; font-size: 13px; color: var(--text3); }
+.spinner { width: 16px; height: 16px; border: 2px solid var(--border2); border-top-color: var(--text); border-radius: 50%; animation: spin .6s linear infinite; margin-right: 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* No projects hint */
+.no-projects { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; gap: 12px; padding: 40px; text-align: center; }
+.no-projects h2 { font-size: 15px; font-weight: 500; color: var(--text); }
+.no-projects p { font-size: 13px; color: var(--text3); max-width: 300px; line-height: 1.6; }
+
+/* Selection count bar */
+.sel-bar { padding: 8px 16px; background: #eff6ff; border-top: 0.5px solid #b5d4f4; font-size: 12px; color: #185fa5; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.sel-bar.hidden { display: none; }
+.sel-bar-clear { background: none; border: none; cursor: pointer; color: #185fa5; font-size: 12px; text-decoration: underline; margin-left: auto; }
+
+/* Toast */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 999; }
+.toast.show { opacity: 1; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a18; --surface: #242422; --surface2: #2c2c2a;
+    --border: #3a3a38; --border2: #4a4a48;
+    --text: #f1efe8; --text2: #b4b2a9; --text3: #888780;
+    --green-bg: #17340a; --green-text: #97c459;
+  }
+  .session-card.selected { background: #1a2a3a; border-color: #378add; }
+  .project-card-body.drag-over { background: #1a2a3a; }
+  .sel-bar { background: #1a2a3a; border-color: #378add; color: #85b7eb; }
+  .sel-bar-clear { color: #85b7eb; }
+  .add-selected-btn:hover { background: #1a2a3a; }
+  .drop-hint { border-color: #3a3a38; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">claude<span>cost</span></div>
+  <div class="topbar-right">
+    <div class="total-pill" id="grand-total" style="display:none">Total across all projects: <strong id="grand-total-val">$0.00</strong></div>
+    <button class="scan-btn" onclick="loadSessions()">Rescan</button>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- LEFT: all sessions -->
+  <div class="panel-left">
+    <div class="panel-header">
+      <div class="panel-title">All sessions</div>
+      <input class="search" type="text" placeholder="Search by name or date…" id="search-input" oninput="renderSessions()">
+    </div>
+    <div class="sessions-list" id="sessions-list">
+      <div class="loading"><div class="spinner"></div>Scanning ~/.claude/projects…</div>
+    </div>
+    <div class="sel-bar hidden" id="sel-bar">
+      <span id="sel-count">0 selected</span>
+      <button class="sel-bar-clear" onclick="clearSelection()">Clear</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: project groups -->
+  <div class="panel-right" id="panel-right">
+    <div class="new-project-bar">
+      <input class="new-project-input" type="text" id="new-project-name" placeholder="New project name…" onkeydown="if(event.key==='Enter')createProject()">
+      <button class="new-project-btn" onclick="createProject()">+ Create project</button>
+    </div>
+    <div class="no-projects" id="no-projects-hint">
+      <h2>No projects yet</h2>
+      <p>Create a project above, then click sessions on the left to select them and add them to a project.</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let allSessions = [];
+let groups = [];
+let selected = new Set();
+
+const fmt = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtTok = n => n >= 1e9 ? (n/1e9).toFixed(1)+'B' : n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n >= 1e3 ? (n/1e3).toFixed(0)+'K' : String(n);
+const fmtDate = ts => ts ? new Date(ts).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }) : '—';
+const fmtDateShort = ts => ts ? new Date(ts).toLocaleDateString('en-GB', { day:'numeric', month:'short' }) : '—';
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function assignedSessionIds() {
+  return new Set(groups.flatMap(g => g.sessionIds));
+}
+
+function getSession(id) {
+  return allSessions.find(s => s.id === id);
+}
+
+function groupCost(g) {
+  return g.sessionIds.reduce((acc, id) => {
+    const s = getSession(id);
+    return acc + (s ? s.cost : 0);
+  }, 0);
+}
+
+function groupStats(g) {
+  let msgs = 0, first = null, last = null;
+  g.sessionIds.forEach(id => {
+    const s = getSession(id);
+    if (!s) return;
+    msgs += s.msgs;
+    if (!first || (s.firstTs && s.firstTs < first)) first = s.firstTs;
+    if (!last || (s.lastTs && s.lastTs > last)) last = s.lastTs;
+  });
+  return { msgs, first, last };
+}
+
+async function loadSessions() {
+  document.getElementById('sessions-list').innerHTML = '<div class="loading"><div class="spinner"></div>Scanning ~/.claude/projects…</div>';
+  const [sessRes, groupRes] = await Promise.all([
+    fetch('/api/sessions').then(r => r.json()),
+    fetch('/api/groups').then(r => r.json()),
+  ]);
+  allSessions = sessRes;
+  groups = groupRes || [];
+  selected.clear();
+  renderSessions();
+  renderGroups();
+  updateGrandTotal();
+}
+
+function renderSessions() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const assigned = assignedSessionIds();
+  const list = document.getElementById('sessions-list');
+
+  const filtered = allSessions.filter(s =>
+    !q || s.suggestedName.toLowerCase().includes(q) ||
+    s.sessionFile.toLowerCase().includes(q) ||
+    (s.firstTs && s.firstTs.slice(0, 10).includes(q))
+  );
+
+  if (!filtered.length) {
+    list.innerHTML = '<div class="empty-state">No sessions found.</div>';
+    return;
+  }
+
+  const maxCost = Math.max(...filtered.map(s => s.cost));
+
+  list.innerHTML = filtered.map(s => {
+    const isAssigned = assigned.has(s.id);
+    const isSel = selected.has(s.id);
+    const pct = maxCost > 0 ? Math.max(2, Math.round(s.cost / maxCost * 100)) : 2;
+    const outPct = Math.round(s.output / (s.input + s.output + s.cacheWrite + s.cacheRead || 1) * 100);
+    const cwPct = Math.round(s.cacheWrite / (s.input + s.output + s.cacheWrite + s.cacheRead || 1) * 100);
+    const crPct = Math.round(s.cacheRead / (s.input + s.output + s.cacheWrite + s.cacheRead || 1) * 100);
+    const inPct = 100 - outPct - cwPct - crPct;
+
+    const groupName = isAssigned ? groups.find(g => g.sessionIds.includes(s.id))?.name : null;
+
+    return `<div class="session-card${isSel ? ' selected' : ''}${isAssigned ? ' assigned' : ''}"
+      data-id="${s.id}" onclick="toggleSelect('${s.id}')">
+      ${groupName ? `<div class="sc-tag">${groupName}</div>` : ''}
+      <div class="sc-top">
+        <div class="sc-name">${s.suggestedName}</div>
+        <div class="sc-cost">${fmt(s.cost)}</div>
+      </div>
+      <div class="sc-meta">
+        <span>${fmtDateShort(s.firstTs)}</span>
+        <span>·</span>
+        <span>${s.msgs.toLocaleString()} exchanges</span>
+        <span>·</span>
+        <span>${s.sessionFile.slice(0, 8)}</span>
+      </div>
+      <div class="sc-bar">
+        <div class="sc-bar-seg" style="width:${inPct}%;background:var(--blue)"></div>
+        <div class="sc-bar-seg" style="width:${outPct}%;background:var(--green)"></div>
+        <div class="sc-bar-seg" style="width:${cwPct}%;background:var(--amber)"></div>
+        <div class="sc-bar-seg" style="width:${crPct}%;background:var(--purple)"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  updateSelBar();
+}
+
+function toggleSelect(id) {
+  if (selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  renderSessions();
+}
+
+function clearSelection() {
+  selected.clear();
+  renderSessions();
+}
+
+function updateSelBar() {
+  const bar = document.getElementById('sel-bar');
+  const count = document.getElementById('sel-count');
+  if (selected.size > 0) {
+    bar.classList.remove('hidden');
+    const cost = [...selected].reduce((acc, id) => acc + (getSession(id)?.cost || 0), 0);
+    count.textContent = `${selected.size} selected · ${fmt(cost)}`;
+  } else {
+    bar.classList.add('hidden');
+  }
+}
+
+function updateGrandTotal() {
+  const pill = document.getElementById('grand-total');
+  const val = document.getElementById('grand-total-val');
+  const total = groups.reduce((acc, g) => acc + groupCost(g), 0);
+  if (groups.length > 0) {
+    pill.style.display = '';
+    val.textContent = fmt(total);
+  } else {
+    pill.style.display = 'none';
+  }
+}
+
+function renderGroups() {
+  const hint = document.getElementById('no-projects-hint');
+  hint.style.display = groups.length ? 'none' : '';
+
+  // Remove old project cards
+  document.querySelectorAll('.project-card').forEach(el => el.remove());
+
+  const right = document.getElementById('panel-right');
+  const bar = right.querySelector('.new-project-bar');
+
+  groups.forEach((g, gi) => {
+    const stats = groupStats(g);
+    const cost = groupCost(g);
+    const card = document.createElement('div');
+    card.className = 'project-card';
+    card.dataset.gi = gi;
+
+    card.innerHTML = `
+      <div class="project-card-header">
+        <input class="project-card-name" value="${g.name}" onchange="renameGroup(${gi}, this.value)" />
+        <div class="project-stats">
+          <div class="stat"><span>sessions</span><strong>${g.sessionIds.length}</strong></div>
+          <div class="stat"><span>exchanges</span><strong>${stats.msgs.toLocaleString()}</strong></div>
+          ${stats.first ? `<div class="stat"><span>dates</span><strong>${fmtDateShort(stats.first)}–${fmtDateShort(stats.last)}</strong></div>` : ''}
+        </div>
+        <div class="project-cost">${fmt(cost)}</div>
+      </div>
+      <div class="project-card-body" id="group-body-${gi}">
+        ${g.sessionIds.length === 0 ? '<div class="drop-hint">Click sessions on the left, then use "Add selected" below</div>' : ''}
+        ${g.sessionIds.map(id => {
+          const s = getSession(id);
+          if (!s) return '';
+          return `<div class="project-session-row">
+            <div class="psr-name">${s.suggestedName} <span style="color:var(--text3);font-size:10px">${s.sessionFile.slice(0,8)}</span></div>
+            <div class="psr-meta">${fmtDateShort(s.firstTs)} · ${s.msgs.toLocaleString()} ex</div>
+            <div class="psr-cost">${fmt(s.cost)}</div>
+            <button class="psr-remove" onclick="removeFromGroup(${gi},'${id}')" title="Remove">×</button>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="project-card-footer">
+        <button class="report-btn" onclick="generateReport(${gi})" ${g.sessionIds.length === 0 ? 'disabled' : ''}>Export report</button>
+        <button class="delete-project-btn" onclick="deleteGroup(${gi})">Delete</button>
+        <button class="add-selected-btn" onclick="addSelectedToGroup(${gi})" ${selected.size === 0 ? 'disabled' : ''} id="add-btn-${gi}">
+          ${selected.size > 0 ? `Add ${selected.size} selected` : 'Select sessions first'}
+        </button>
+      </div>`;
+
+    right.insertBefore(card, hint);
+    updateGrandTotal();
+  });
+}
+
+function createProject() {
+  const input = document.getElementById('new-project-name');
+  const name = input.value.trim();
+  if (!name) { input.focus(); return; }
+  groups.push({ name, sessionIds: [] });
+  input.value = '';
+  saveGroups();
+  renderGroups();
+  updateGrandTotal();
+}
+
+function renameGroup(gi, name) {
+  groups[gi].name = name;
+  saveGroups();
+}
+
+function deleteGroup(gi) {
+  if (!confirm(`Delete project "${groups[gi].name}"? Sessions won't be deleted.`)) return;
+  groups.splice(gi, 1);
+  saveGroups();
+  renderGroups();
+  renderSessions();
+  updateGrandTotal();
+}
+
+function addSelectedToGroup(gi) {
+  if (selected.size === 0) return;
+  const assigned = assignedSessionIds();
+  let added = 0;
+  selected.forEach(id => {
+    if (!groups[gi].sessionIds.includes(id)) {
+      if (assigned.has(id)) {
+        groups.forEach(g => { const i = g.sessionIds.indexOf(id); if (i > -1) g.sessionIds.splice(i, 1); });
+      }
+      groups[gi].sessionIds.push(id);
+      added++;
+    }
+  });
+  selected.clear();
+  saveGroups();
+  renderGroups();
+  renderSessions();
+  updateGrandTotal();
+  toast(`Added ${added} session${added !== 1 ? 's' : ''} to ${groups[gi].name}`);
+}
+
+function removeFromGroup(gi, id) {
+  groups[gi].sessionIds = groups[gi].sessionIds.filter(s => s !== id);
+  saveGroups();
+  renderGroups();
+  renderSessions();
+  updateGrandTotal();
+}
+
+async function saveGroups() {
+  await fetch('/api/groups', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(groups) });
+}
+
+async function generateReport(gi) {
+  const g = groups[gi];
+  const sessions = g.sessionIds.map(id => getSession(id)).filter(Boolean);
+  const res = await fetch('/api/report', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: g.name, sessions })
+  });
+  const { html } = await res.json();
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${g.name.toLowerCase().replace(/\s+/g, '-')}-ai-cost-report.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast(`Report downloaded for ${g.name}`);
+}
+
+loadSessions();
+</script>
+</body>
+</html>
